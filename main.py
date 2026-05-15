@@ -1,4 +1,4 @@
-from fastapi import FastAPI,Path,Query,HTTPException
+from fastapi import FastAPI,Path,Query,HTTPException,Depends
 from pydantic import BaseModel,Field
 from fastapi.responses import HTMLResponse
 from fastapi.responses import FileResponse
@@ -24,9 +24,7 @@ async def say_hello(name: str):
 async def get_hello():
     return {"message": "你好，fastAPI"}
 
-@app.get("/user/hello")
-async def get_user():
-    return {"msg":"我正在学习FastAPI"}
+
 
 @app.get("/book/{id}")
 async def get_book(id:int=Path(...,gt=0,lt=101,description="书籍id,取值范围1-100")):
@@ -114,3 +112,36 @@ async def get_newss(id:int):
     if id not in id_list:
         raise HTTPException(status_code=404,detail="您查找的新闻不存在")
     return {"id":id}
+
+#中间件使用，按代码顺序自下而上
+@app.middleware("http")
+async def middleware1(request,call_next):
+    print("中间件1开始处理--start")
+    response = await call_next(request)
+    print("中间件1结束--end")
+    return response
+
+
+@app.middleware("http")
+async def middleware2(request,call_next):
+    print("中间件2 start")
+    response = await call_next(request)
+    print("中间件2 end")
+    return response
+
+#需求：分页参数逻辑共用：新闻列表和用户列表
+#依赖项构建完成
+async def common_parameters(
+        skip:int=Query(0,ge=0),
+        limit:int=Query(10,le=60)
+):
+    return {"skip":skip,"limit":limit}
+
+#3.声明依赖项，依赖注入
+@app.get("/tingzi/news_list")
+async def get_tingzi(commons=Depends(common_parameters)):
+    return commons
+
+@app.get("/user/hello")
+async def get_user(commons=Depends(common_parameters)):
+    return commons
